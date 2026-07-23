@@ -1,0 +1,116 @@
+#Docker Compose 编排文件
+#YAML 不是 Java，不存在类、方法、分号和花括号。它主要使用缩进表达层级。
+name: selfpilot
+#service 用于描述
+#用什么镜像；
+#如何启动；
+#使用什么环境变量；
+#暴露哪些端口；
+#挂载哪些数据；
+#依赖哪些其他服务。
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: selfpilot-mysql
+    command:
+    #-表示列表 可以代表数组的一个元素的起始 多行连续使用可以表示列表
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+    #${变量名:-默认值} 是 Compose 的环境变量插值语法
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-selfpilot}
+      MYSQL_USER: ${MYSQL_USER:-selfpilot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-selfpilot123}
+      TZ: Asia/Shanghai
+    #-表示列表 可以代表数组的一个元素的起始 多行连续使用可以表示列表#这里通常加引号，是为了让 YAML 将它明确识别为字符串，而不是尝试用其他数据类型解释。
+    ports:
+      - "3306:3306"
+      #宿主机端口:容器端口
+      #表示你的 Windows 3306
+      #  ↓
+      # MySQL 容器 3306
+    volumes:
+    #mysql-data 是docker管理的数据卷。
+    #:/var/lib/mysql是容器中 MySQL 保存数据库文件的位置。
+    #表示：
+    #MySQL 本来写入 /var/lib/mysql 的数据，实际保存在 mysql-data 数据卷里。
+    #所以即使删除 MySQL 容器，再重新创建，只要数据卷还在，数据通常就还在。
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      #第二种本地目录挂载
+      
+      #健康检查
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      interval: 10s
+      timeout: 5s 
+      retries: 10
+      #连续失败 10 次后，容器会被判断为不健康。
+  redis:
+    image: redis:7.4-alpine
+    container_name: selfpilot-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    profiles: ["app"] #只有启用 app profile 时，这个服务才会正常参与启动。没有 profile 的 MySQL 和 Redis 默认始终启用；配置了 profile 的服务，只有对应 profile 被激活时才启动。
+    #docker compose --profile app up -d 才会同时启用 mysql redis server viewer 
+    build:
+      context: ./SelfPilotServer
+    container_name: selfpilot-server
+    depends_on: #后端启动前，先等待 MySQL 和 Redis 通过健康检查。
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-selfpilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-selfpilot}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-selfpilot123}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SELFPILOT_JWT_SECRET: ${SELFPILOT_JWT_SECRET:-please-change-this-to-a-long-random-secret}  #这个密钥用于 JWT 的签名与校验。
+      SELFPILOT_CORS_ALLOWED_ORIGINS: ${SELFPILOT_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:8081} #它表示允许以下前端地址跨域访问后端：
+      SELFPILOT_AI_API_URL: ${SELFPILOT_AI_API_URL:-https://api.siliconflow.cn/v1/chat/completions}
+      SELFPILOT_AI_API_KEY: ${SELFPILOT_AI_API_KEY:-}
+      SELFPILOT_AI_MODEL: ${SELFPILOT_AI_MODEL:-deepseek-ai/DeepSeek-V4-Flash}
+      SELFPILOT_AI_TIMEOUT_SECONDS: ${SELFPILOT_AI_TIMEOUT_SECONDS:-35}
+      SELFPILOT_AI_MAX_ATTEMPTS: ${SELFPILOT_AI_MAX_ATTEMPTS:-2}
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+
+  viewer:
+    profiles: ["app"]
+    build:
+      context: ./SelfPilotViewer
+    container_name: selfpilot-viewer
+    depends_on:
+      - server
+    ports:
+      - "8081:80"
+
+volumes:
+  mysql-data:
+  redis-data:
+
+
+#如何编写此文件？
+#先检查需要什么服务 再去查官方文档 可以问自己下面的问题
+#它使用现成镜像还是自己构建？
+#	image / build
+#它启动时需要哪些参数？	command
+#它需要哪些配置值？	environment
+#外部需要访问哪个端口？	ports
+#哪些数据不能随容器删除？	volumes
+#它依赖哪些服务？	depends_on
+#如何判断它真正可用？	healthcheck
+#是否默认启动？	profiles

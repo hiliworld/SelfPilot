@@ -1,0 +1,48 @@
+:root {
+  --sp-color-app-bg: #f4f7fb;
+  --sp-color-surface: #ffffff;
+  --sp-color-surface-soft: #f8fafc;
+  --sp-color-surface-mint: #f1fbf8;
+  --sp-color-surface-blue: #f2f6ff;
+  --sp-color-surface-peach: #fff7f2;
+  --sp-color-text-primary: #172033;
+  --sp-color-text-secondary: #667085;
+  --sp-color-text-muted: #98a2b3;
+  --sp-color-border: #e5eaf1;
+  --sp-color-border-strong: #d5dce7;
+  --sp-color-primary: #4f7df3;
+  --sp-color-primary-hover: #416ee0;
+  --sp-color-mint: #35ad9a;
+  --sp-color-peach: #ed9568;
+  --sp-color-lavender: #826de5;
+  --sp-color-danger: #dc6474;
+  --sp-radius-sm: 8px;
+  --sp-radius-md: 12px;
+  --sp-radius-lg: 16px;
+  --sp-radius-xl: 20px;
+  --sp-space-1: 4px;
+  --sp-space-2: 8px;
+  --sp-space-3: 12px;
+  --sp-space-4: 16px;
+  --sp-space-5: 20px;
+  --sp-space-6: 24px;
+  --sp-space-8: 32px;
+  --sp-space-10: 40px;
+  --sp-space-12: 48px;
+  --sp-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.03), 0 8px 24px rgba(16, 24, 40, 0.05);
+  --sp-shadow-floating: 0 12px 32px rgba(16, 24, 40, 0.12);
+
+  /* Existing pages still consume these names. Keep them mapped to the shared system. */
+  --surface: var(--sp-color-surface);
+  --surface-soft: var(--sp-color-surface-soft);
+  --line: var(--sp-color-border);
+  --muted: var(--sp-color-text-secondary);
+  --text: var(--sp-color-text-primary);
+  --teal: var(--sp-color-mint);
+  --blue: var(--sp-color-primary);
+  --violet: var(--sp-color-lavender);
+  --amber: var(--sp-color-peach);
+  --red: var(--sp-color-danger);
+  --deep-red: #a53f51;
+  --shadow: var(--sp-shadow-card);
+}

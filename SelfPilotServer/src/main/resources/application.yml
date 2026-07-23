@@ -1,0 +1,74 @@
+#docker-compose.yml 负责启动和组织 MySQL、Redis、后端、前端等运行环境。
+#application.yml 负责配置 Spring Boot 后端自身怎样运行，以及怎样连接外部服务。
+#application.yml 不会启动 MySQL 或 Redis；它只会尝试连接。MySQL 没启动，配置写得再正确，后端也会连接失败。
+
+server:
+  # 后端 HTTP 端口。前端开发服务器会通过 Vite 代理或 API_BASE_URL 访问它。
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: SelfPilotServer
+  datasource: #数据库链接
+    # ${ENV:default} 是 Spring Boot 配置占位语法：
+    # 有环境变量时使用环境变量，没有时使用冒号后的本地默认值。
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/selfpilot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:selfpilot}
+    password: ${SPRING_DATASOURCE_PASSWORD:selfpilot123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis: #redis链接
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+  jackson: #解析json 序列化和反序列化
+
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  sql:
+    init: # 启动时执行sql
+      # always 表示每次启动都尝试执行 schema.sql；本项目本地开发阶段用它降低建库门槛。
+      #Spring Boot 默认通常只自动初始化嵌入式数据库；设置为 always 后，MySQL 这类外部数据库也会执行。
+      # 这里有一个潜在的问题是 如果docker-compose与本文件管理的是相同的表结构，那么可能出现重复建表，两份sql不一致
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      # 允许重复 ALTER 失败后继续启动，适合学习阶段；正式生产一般会换成 Flyway/Liquibase。
+      continue-on-error: true #表示 SQL 执行过程中出现错误时，尽量继续启动。
+      # 这里可能存在的问题是可能隐藏了 真正的结构性问题
+
+mybatis-plus: # MyBatis-Plus 是在 MyBatis 基础上增加常用 CRUD、条件构造、分页等能力的增强工具。
+  configuration:
+    # 数据库字段 user_id 会自动映射到 Java 属性 userId。
+    map-underscore-to-camel-case: true #表示数据库下划线命名自动映射为 Java 驼峰命名：
+  global-config:
+    db-config:
+      id-type: auto #如果数据库字段没有设置 AUTO_INCREMENT，但这里配置为 auto，插入就可能失败或无法正确生成 ID。
+ 
+springdoc: 
+#会读取 Spring Controller、请求参数、返回值以及 OpenAPI 注解，自动生成 API 文档。
+#它会为 Spring Boot 应用自动生成 OpenAPI 描述，并通过 Swagger UI 展示和调用接口
+  swagger-ui:
+    path: /swagger-ui.html
+
+management: #给运行中的 Spring Boot 应用提供检查窗口。
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+selfpilot:
+  jwt: #json web token
+  #一种紧凑的，用于在http,url中传递的令牌格式。用来承载一组声明，例如签发方，ID，过期时间。
+    # JWT 用于“登录后识别当前用户”。本地默认 secret 只能开发用，部署时必须换成长随机值。
+    issuer: selfpilot
+    secret: ${SELFPILOT_JWT_SECRET:change-me-to-a-long-random-secret-for-local-development} #后端使用 secret 对JWT前两个组成部分签名。
+    #签名的主要作用是防止别人修改内容，不是隐藏内容。JWT 可以签名，也可以采用加密形式，但普通登录系统常见的是签名 JWT。
+    expire-hours: ${SELFPILOT_JWT_EXPIRE_HOURS:168}
+  cors:
+    allowed-origins: ${SELFPILOT_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  ai:
+    api-url: ${SELFPILOT_AI_API_URL:https://api.siliconflow.cn/v1/chat/completions}
+    api-key: ${SELFPILOT_AI_API_KEY:}
+    model: ${SELFPILOT_AI_MODEL:deepseek-ai/DeepSeek-V4-Flash}
+    timeout-seconds: ${SELFPILOT_AI_TIMEOUT_SECONDS:35}
+    max-attempts: ${SELFPILOT_AI_MAX_ATTEMPTS:2}
